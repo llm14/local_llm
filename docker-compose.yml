@@ -1,0 +1,32 @@
+services:
+  ollama:
+    image: ollama/ollama:0.32.1
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # One-shot provisioning step: pulls mistral into the ollama service's
+  # volume via its API, then exits. Kept separate so the server container
+  # only ever does one job (serve).
+  ollama-pull-mistral:
+    image: ollama/ollama:0.32.1
+    container_name: ollama-pull-mistral
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=ollama:11434
+    entrypoint: ["ollama", "pull", "mistral"]
+    restart: "no"
+
+volumes:
+  ollama_data:
