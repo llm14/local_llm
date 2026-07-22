@@ -1,7 +1,14 @@
-"""Minimal client that asks the local Ollama/Mistral container to count words.
+"""Minimal client that exercises the local Ollama/Mistral container with two tasks.
 
-Validates the deployment path from US-001: sends a prompt to Ollama's HTTP
-API and prints back the model's response. Not a chatbot, no persistence.
+Validates the deployment path from US-001: sends prompts to Ollama's HTTP API
+and prints back the model's responses. Not a chatbot, no persistence.
+
+Runs two tasks on the same text:
+- word count: Mistral isn't reliably good at this, so it's a connectivity
+  check, not a correctness check.
+- sentiment classification: a task Mistral is reliably good at, so its
+  correctness is a signal about prompt/response quality rather than just
+  whether the container is reachable (see US-003).
 """
 
 import sys
@@ -16,12 +23,7 @@ SAMPLE_TEXT = (
 )
 
 
-def count_words(text: str) -> str:
-    prompt = (
-        "Count the number of words in the following text. "
-        "Respond with only the number, nothing else.\n\n"
-        f'Text: "{text}"'
-    )
+def generate(prompt: str) -> str:
     response = requests.post(
         OLLAMA_URL,
         json={"model": MODEL, "prompt": prompt, "stream": False},
@@ -31,18 +33,38 @@ def count_words(text: str) -> str:
     return response.json()["response"].strip()
 
 
+def count_words(text: str) -> str:
+    prompt = (
+        "Count the number of words in the following text. "
+        "Respond with only the number, nothing else.\n\n"
+        f'Text: "{text}"'
+    )
+    return generate(prompt)
+
+
+def classify_sentiment(text: str) -> str:
+    prompt = (
+        "Classify the sentiment of the following text as exactly one word: "
+        "Positive, Negative, or Neutral. Respond with only that word, nothing else.\n\n"
+        f'Text: "{text}"'
+    )
+    return generate(prompt)
+
+
 def main() -> None:
     text = " ".join(sys.argv[1:]) or SAMPLE_TEXT
     print(f"Text: {text}")
     try:
-        result = count_words(text)
+        word_count = count_words(text)
+        sentiment = classify_sentiment(text)
     except requests.exceptions.ConnectionError:
         print(
             "Could not reach Ollama at "
             f"{OLLAMA_URL} — is `docker compose up -d` running?"
         )
         sys.exit(1)
-    print(f"Mistral's word count: {result}")
+    print(f"Mistral's word count: {word_count}")
+    print(f"Mistral's sentiment: {sentiment}")
 
 
 if __name__ == "__main__":
