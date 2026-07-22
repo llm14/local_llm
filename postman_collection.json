@@ -44,6 +44,28 @@
         },
         "description": "Same prompt shape client.py sends. `response` in the JSON body is Mistral's answer."
       }
+    },
+    {
+      "name": "Generate - classify sentiment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"mistral\",\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"stream\": false\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/generate",
+          "host": ["{{base_url}}"],
+          "path": ["api", "generate"]
+        },
+        "description": "Same sentiment prompt shape client.py sends (US-003). `response` in the JSON body is Mistral's answer."
+      }
     }
   ]
 }

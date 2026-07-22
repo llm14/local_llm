@@ -15,6 +15,9 @@ The goal is to validate the deployment/integration path (container starts, model
 
 US-001 done: `docker-compose.yml` provides the Ollama/Mistral container.
 US-002 done: `client.py` is the minimal Python client that exercises it.
+US-003 done: `client.py` also runs a sentiment classification task alongside
+word counting, so prompt/response quality can be evaluated separately from
+deployment connectivity.
 
 ## Running the local LLM
 
@@ -50,9 +53,10 @@ No test suite yet — this is a manual integration check, not a package with uni
 ## Architecture
 
 - `docker-compose.yml` — Ollama server + one-shot Mistral pull, see above.
-- `client.py` — single-file script, no package structure. Builds a
-  word-counting prompt, POSTs it to Ollama's `/api/generate` endpoint
-  (`stream: false`, so the full response comes back in one JSON body), and
-  prints the result. Exists to validate the deployment path end-to-end, not
-  to produce a reliable word count (see US-003 for evaluating prompt/response
-  quality separately from connectivity).
+- `client.py` — single-file script, no package structure. Sends the same text
+  through two prompts against Ollama's `/api/generate` endpoint (`stream:
+  false`, so the full response comes back in one JSON body): word counting
+  (validates the deployment path end-to-end, not expected to be reliably
+  correct) and sentiment classification (a task Mistral is reliably good at,
+  so its correctness is a signal about prompt/response quality rather than
+  just connectivity — see US-003).
