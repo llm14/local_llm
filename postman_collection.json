@@ -1,0 +1,49 @@
+{
+  "info": {
+    "name": "local_llm - Ollama/Mistral",
+    "description": "Manual requests for exercising the Ollama API directly, without the Python client. Import into Postman and run against `docker compose up -d`.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:11434"
+    }
+  ],
+  "item": [
+    {
+      "name": "List loaded models",
+      "request": {
+        "method": "GET",
+        "url": {
+          "raw": "{{base_url}}/api/tags",
+          "host": ["{{base_url}}"],
+          "path": ["api", "tags"]
+        },
+        "description": "Confirms the ollama container is up and mistral has been pulled."
+      }
+    },
+    {
+      "name": "Generate - count words",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"model\": \"mistral\",\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"stream\": false\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/api/generate",
+          "host": ["{{base_url}}"],
+          "path": ["api", "generate"]
+        },
+        "description": "Same prompt shape client.py sends. `response` in the JSON body is Mistral's answer."
+      }
+    }
+  ]
+}
