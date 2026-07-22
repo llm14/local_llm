@@ -13,7 +13,8 @@ The goal is to validate the deployment/integration path (container starts, model
 
 ## Project status
 
-US-001 done: `docker-compose.yml` provides the Ollama/Mistral container. No Python client yet.
+US-001 done: `docker-compose.yml` provides the Ollama/Mistral container.
+US-002 done: `client.py` is the minimal Python client that exercises it.
 
 ## Running the local LLM
 
@@ -34,7 +35,24 @@ curl http://localhost:11434/api/tags         # confirms mistral is loaded
 
 Tear down: `docker compose down` (add `-v` to also drop the downloaded model).
 
-When code is added to this repository, update this file with:
-- Build, lint, and test commands (including how to run a single test)
-- How to run the Python client locally
-- High-level architecture and structure
+## Running the Python client
+
+Requires the `ollama` container up and `mistral` pulled (see above).
+
+```
+pip install -r requirements.txt
+python client.py                       # uses the built-in sample text
+python client.py "some text to count"  # or pass your own text as args
+```
+
+No test suite yet — this is a manual integration check, not a package with unit tests.
+
+## Architecture
+
+- `docker-compose.yml` — Ollama server + one-shot Mistral pull, see above.
+- `client.py` — single-file script, no package structure. Builds a
+  word-counting prompt, POSTs it to Ollama's `/api/generate` endpoint
+  (`stream: false`, so the full response comes back in one JSON body), and
+  prints the result. Exists to validate the deployment path end-to-end, not
+  to produce a reliable word count (see US-003 for evaluating prompt/response
+  quality separately from connectivity).
