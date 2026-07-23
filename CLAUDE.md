@@ -18,6 +18,10 @@ US-002 done: `client.py` is the minimal Python client that exercises it.
 US-003 done: `client.py` also runs a sentiment classification task alongside
 word counting, so prompt/response quality can be evaluated separately from
 deployment connectivity.
+US-004 done: `docker-compose.yml` also provides a `llama-cpp` service, a
+second instance of Mistral 7B Instruct served by llama.cpp at a different,
+fixed quantization (Q8_0) than Ollama's (Q4_K_M default), so the two can be
+compared under otherwise-identical conditions.
 
 ## Running the local LLM
 
@@ -25,15 +29,18 @@ deployment connectivity.
 docker compose up -d
 ```
 
-This starts two services:
+This starts three services:
 - `ollama` — the long-running Ollama server, healthy once its API responds. Model data persists in the `ollama_data` volume, so `mistral` is only pulled once across restarts.
 - `ollama-pull-mistral` — a one-shot init container that waits for `ollama` to be healthy, pulls the `mistral` model into it via the API, then exits (exit code 0).
+- `llama-cpp` — a llama.cpp server serving Mistral 7B Instruct at a fixed Q8_0 quantization, downloaded from Hugging Face (`TheBloke/Mistral-7B-Instruct-v0.2-GGUF`) on first start. The download (~7.7GB) is cached in the `llama_cpp_data` volume, so it only happens once across restarts; its healthcheck stays unhealthy until the download and model load finish.
 
 Check it's ready:
 ```
-docker compose logs -f ollama-pull-mistral   # watch the pull finish
-docker compose ps                            # ollama-pull-mistral should show "Exited (0)"
-curl http://localhost:11434/api/tags         # confirms mistral is loaded
+docker compose logs -f ollama-pull-mistral   # watch the Ollama pull finish
+docker compose logs -f llama-cpp             # watch the llama.cpp download/load finish
+docker compose ps                            # ollama-pull-mistral should show "Exited (0)", llama-cpp "healthy"
+curl http://localhost:11434/api/tags         # confirms mistral is loaded into Ollama
+curl http://localhost:8080/health            # confirms llama.cpp's model is loaded and ready
 ```
 
 Tear down: `docker compose down` (add `-v` to also drop the downloaded model).
@@ -52,7 +59,7 @@ No test suite yet — this is a manual integration check, not a package with uni
 
 ## Architecture
 
-- `docker-compose.yml` — Ollama server + one-shot Mistral pull, see above.
+- `docker-compose.yml` — Ollama server + one-shot Mistral pull, plus a llama.cpp server running the same base model at a different fixed quantization, see above.
 - `client.py` — single-file script, no package structure. Sends the same text
   through two prompts against Ollama's `/api/generate` endpoint (`stream:
   false`, so the full response comes back in one JSON body): word counting
