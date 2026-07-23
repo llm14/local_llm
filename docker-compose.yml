@@ -28,5 +28,31 @@ services:
     entrypoint: ["ollama", "pull", "mistral"]
     restart: "no"
 
+  # Second, differently-quantized instance of the same base model (Mistral
+  # 7B Instruct), served directly by llama.cpp instead of Ollama. Q8_0 is
+  # picked deliberately to contrast against Ollama's Q4_K_M default (see
+  # US-004) so quantization is the one variable that differs between them.
+  llama-cpp:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    container_name: llama-cpp
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - llama_cpp_data:/root/.cache/llama.cpp
+    environment:
+      - LLAMA_CACHE=/root/.cache/llama.cpp
+      - LLAMA_ARG_HF_REPO=TheBloke/Mistral-7B-Instruct-v0.2-GGUF
+      - LLAMA_ARG_HF_FILE=mistral-7b-instruct-v0.2.Q8_0.gguf
+    healthcheck:
+      # /health only turns 200 once the model is downloaded (first run only,
+      # ~8GB) and loaded, so this needs a much longer window than ollama's.
+      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 60
+      start_period: 30s
+
 volumes:
   ollama_data:
+  llama_cpp_data:
