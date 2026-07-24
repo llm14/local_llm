@@ -22,6 +22,9 @@ US-004 done: `docker-compose.yml` also provides a `llama-cpp` service, a
 second instance of Mistral 7B Instruct served by llama.cpp at a different,
 fixed quantization (Q8_0) than Ollama's (Q4_K_M default), so the two can be
 compared under otherwise-identical conditions.
+US-005 done: `client.py` sends each task's prompt to both the Ollama and
+llama.cpp containers in the same run, timing each request separately, so
+latency and output can be compared directly between the two quantizations.
 
 ## Running the local LLM
 
@@ -60,10 +63,13 @@ No test suite yet — this is a manual integration check, not a package with uni
 ## Architecture
 
 - `docker-compose.yml` — Ollama server + one-shot Mistral pull, plus a llama.cpp server running the same base model at a different fixed quantization, see above.
-- `client.py` — single-file script, no package structure. Sends the same text
-  through two prompts against Ollama's `/api/generate` endpoint (`stream:
-  false`, so the full response comes back in one JSON body): word counting
-  (validates the deployment path end-to-end, not expected to be reliably
-  correct) and sentiment classification (a task Mistral is reliably good at,
-  so its correctness is a signal about prompt/response quality rather than
-  just connectivity — see US-003).
+- `client.py` — single-file script, no package structure. Builds two prompts
+  from the same text — word counting (validates the deployment path
+  end-to-end, not expected to be reliably correct) and sentiment
+  classification (a task Mistral is reliably good at, so its correctness is a
+  signal about prompt/response quality rather than just connectivity — see
+  US-003) — and sends each one to both backends (`stream: false`/non-streamed,
+  so each full response comes back in one JSON body): Ollama's
+  `/api/generate` (Q4_K_M) and llama.cpp's `/completion` (Q8_0), timing each
+  request independently so the two quantizations can be compared under
+  identical conditions (see US-004, US-005).
