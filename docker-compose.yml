@@ -53,6 +53,29 @@ services:
       retries: 60
       start_period: 30s
 
+  # Persists every comparison run (US-005) so results survive across restarts
+  # and can be queried instead of only printed to the console (see US-006).
+  postgres:
+    image: postgres:16-alpine
+    container_name: postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=llm
+      - POSTGRES_PASSWORD=llm
+      - POSTGRES_DB=llm_comparison
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llm -d llm_comparison"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
 volumes:
   ollama_data:
   llama_cpp_data:
+  postgres_data:

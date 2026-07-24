@@ -1,71 +1,141 @@
 {
   "info": {
-    "name": "local_llm - Ollama/Mistral",
-    "description": "Manual requests for exercising the Ollama API directly, without the Python client. Import into Postman and run against `docker compose up -d`.",
+    "name": "local_llm - Ollama/Mistral vs llama.cpp",
+    "description": "Manual requests for exercising the Ollama (Q4_K_M) and llama.cpp (Q8_0) APIs directly, without the Python client. Import into Postman and run against `docker compose up -d`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     {
-      "key": "base_url",
+      "key": "ollama_url",
       "value": "http://localhost:11434"
+    },
+    {
+      "key": "llamacpp_url",
+      "value": "http://localhost:8080"
     }
   ],
   "item": [
     {
-      "name": "List loaded models",
-      "request": {
-        "method": "GET",
-        "url": {
-          "raw": "{{base_url}}/api/tags",
-          "host": ["{{base_url}}"],
-          "path": ["api", "tags"]
+      "name": "Ollama (Q4_K_M)",
+      "item": [
+        {
+          "name": "List loaded models",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{ollama_url}}/api/tags",
+              "host": ["{{ollama_url}}"],
+              "path": ["api", "tags"]
+            },
+            "description": "Confirms the ollama container is up and mistral has been pulled."
+          }
         },
-        "description": "Confirms the ollama container is up and mistral has been pulled."
-      }
+        {
+          "name": "Generate - count words",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"mistral\",\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"stream\": false,\n  \"options\": {\n    \"num_predict\": 16\n  }\n}"
+            },
+            "url": {
+              "raw": "{{ollama_url}}/api/generate",
+              "host": ["{{ollama_url}}"],
+              "path": ["api", "generate"]
+            },
+            "description": "Same prompt shape client.py sends. `response` in the JSON body is Mistral's answer."
+          }
+        },
+        {
+          "name": "Generate - classify sentiment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"model\": \"mistral\",\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"stream\": false,\n  \"options\": {\n    \"num_predict\": 16\n  }\n}"
+            },
+            "url": {
+              "raw": "{{ollama_url}}/api/generate",
+              "host": ["{{ollama_url}}"],
+              "path": ["api", "generate"]
+            },
+            "description": "Same sentiment prompt shape client.py sends (US-003). `response` in the JSON body is Mistral's answer."
+          }
+        }
+      ]
     },
     {
-      "name": "Generate - count words",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+      "name": "llama.cpp (Q8_0)",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{llamacpp_url}}/health",
+              "host": ["{{llamacpp_url}}"],
+              "path": ["health"]
+            },
+            "description": "Confirms the llama-cpp container has finished downloading/loading its Q8_0 model (see US-004)."
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"model\": \"mistral\",\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"stream\": false\n}"
         },
-        "url": {
-          "raw": "{{base_url}}/api/generate",
-          "host": ["{{base_url}}"],
-          "path": ["api", "generate"]
-        },
-        "description": "Same prompt shape client.py sends. `response` in the JSON body is Mistral's answer."
-      }
-    },
-    {
-      "name": "Generate - classify sentiment",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
+        {
+          "name": "Generate - count words",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"n_predict\": 16\n}"
+            },
+            "url": {
+              "raw": "{{llamacpp_url}}/completion",
+              "host": ["{{llamacpp_url}}"],
+              "path": ["completion"]
+            },
+            "description": "Same prompt shape client.py sends to llama.cpp (see US-005). `content` in the JSON body is Mistral's answer."
           }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"model\": \"mistral\",\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"stream\": false\n}"
         },
-        "url": {
-          "raw": "{{base_url}}/api/generate",
-          "host": ["{{base_url}}"],
-          "path": ["api", "generate"]
-        },
-        "description": "Same sentiment prompt shape client.py sends (US-003). `response` in the JSON body is Mistral's answer."
-      }
+        {
+          "name": "Generate - classify sentiment",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"n_predict\": 16\n}"
+            },
+            "url": {
+              "raw": "{{llamacpp_url}}/completion",
+              "host": ["{{llamacpp_url}}"],
+              "path": ["completion"]
+            },
+            "description": "Same sentiment prompt shape client.py sends to llama.cpp (see US-005). `content` in the JSON body is Mistral's answer."
+          }
+        }
+      ]
     }
   ]
 }
