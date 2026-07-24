@@ -12,7 +12,7 @@ The point is testing the deployment/integration path — container comes up, mod
 
 ## Status
 
-Docker Compose deployment and the Python client, including both the word-count and sentiment tasks, are all in place (US-001, US-002, US-003). See [CLAUDE.md](CLAUDE.md) for architecture notes, [BACKLOG.md](BACKLOG.md) for pending tasks, and [US.md](US.md) for user stories.
+Docker Compose deployment and the Python client — the word-count and sentiment tasks, a second llama.cpp/Q8_0 container compared against Ollama/Q4_K_M with per-request timing, and persistence of every run into Postgres — are all in place (US-001 through US-006). See [CLAUDE.md](CLAUDE.md) for architecture notes, [BACKLOG.md](BACKLOG.md) for pending tasks, and [US.md](US.md) for user stories.
 
 ## Getting started
 
@@ -28,6 +28,8 @@ Wait for the model pull to finish (only happens once, then it's cached in a volu
 docker compose logs -f ollama-pull-mistral   # watch the pull finish
 docker compose ps                            # ollama-pull-mistral should show "Exited (0)"
 ```
+
+This also starts a `llama-cpp` container (a second Mistral instance at a different quantization) and a `postgres` container (persists every comparison run) — see [CLAUDE.md](CLAUDE.md) for details on all four services.
 
 ### 2. Run the app
 
@@ -64,6 +66,7 @@ There's no automated test suite yet — this is a manual integration check. To c
 2. Run `python client.py` with a short text you can count and judge by hand (e.g. `python client.py "I absolutely loved this, best day ever"`) and check both printed results against your own read.
 3. Expect the word count to sometimes be wrong — Mistral isn't reliably good at counting, and that's fine. That check is about the app reaching the container and getting back *a* usable response, not about correctness. The sentiment result, in contrast, should reliably match your own read — Mistral is good at this task, so a wrong sentiment answer is a signal to look at the prompt, not the deployment (this is the point of US-003: separating response quality from connectivity).
 4. To confirm failure handling, stop the container (`docker compose stop ollama`) and re-run `python client.py` — it should print a clear "could not reach Ollama" message instead of a stack trace.
+5. To confirm persistence, run `python client.py` again, then `docker compose exec postgres psql -U llm -d llm_comparison -c "SELECT ts, backend, quantization, task FROM runs ORDER BY ts DESC LIMIT 10;"` — you should see one row per backend per task from that run.
 
 ### Tear down
 
