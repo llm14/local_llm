@@ -12,6 +12,10 @@
     {
       "key": "llamacpp_url",
       "value": "http://localhost:8080"
+    },
+    {
+      "key": "api_url",
+      "value": "http://localhost:5000"
     }
   ],
   "item": [
@@ -103,14 +107,14 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"n_predict\": 16\n}"
+              "raw": "{\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\"\n    }\n  ],\n  \"max_tokens\": 16\n}"
             },
             "url": {
-              "raw": "{{llamacpp_url}}/completion",
+              "raw": "{{llamacpp_url}}/v1/chat/completions",
               "host": ["{{llamacpp_url}}"],
-              "path": ["completion"]
+              "path": ["v1", "chat", "completions"]
             },
-            "description": "Same prompt shape client.py sends to llama.cpp (see US-005). `content` in the JSON body is Mistral's answer."
+            "description": "Same prompt shape client.py sends to llama.cpp (see US-005). Uses /v1/chat/completions rather than /completion so llama.cpp applies the Mistral instruct chat template the same way Ollama does implicitly — otherwise the prompt is treated as raw text to continue rather than an instruction, confounding the quantization comparison this project is meant to make. `choices[0].message.content` is Mistral's answer."
           }
         },
         {
@@ -125,14 +129,283 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\",\n  \"n_predict\": 16\n}"
+              "raw": "{\n  \"messages\": [\n    {\n      \"role\": \"user\",\n      \"content\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\"\n    }\n  ],\n  \"max_tokens\": 16\n}"
             },
             "url": {
-              "raw": "{{llamacpp_url}}/completion",
+              "raw": "{{llamacpp_url}}/v1/chat/completions",
               "host": ["{{llamacpp_url}}"],
-              "path": ["completion"]
+              "path": ["v1", "chat", "completions"]
             },
-            "description": "Same sentiment prompt shape client.py sends to llama.cpp (see US-005). `content` in the JSON body is Mistral's answer."
+            "description": "Same sentiment prompt shape client.py sends to llama.cpp (see US-005). Uses /v1/chat/completions rather than /completion so llama.cpp applies the Mistral instruct chat template the same way Ollama does implicitly — otherwise the prompt is treated as raw text to continue rather than an instruction, confounding the quantization comparison this project is meant to make. `choices[0].message.content` is Mistral's answer."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Persisted (via API, US-007)",
+      "item": [
+        {
+          "name": "Ollama - count words (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Word count\",\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/ollama",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "ollama"]
+            },
+            "description": "Routes through the api service instead of hitting Ollama directly, so this request is persisted into the `runs` table just like client.py's runs (see US-007)."
+          }
+        },
+        {
+          "name": "Ollama - classify sentiment (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Sentiment\",\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/ollama",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "ollama"]
+            },
+            "description": "Routes through the api service instead of hitting Ollama directly, so this request is persisted into the `runs` table just like client.py's runs (see US-007)."
+          }
+        },
+        {
+          "name": "llama.cpp - count words (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Word count\",\n  \"prompt\": \"Count the number of words in the following text. Respond with only the number, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/llamacpp",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "llamacpp"]
+            },
+            "description": "Routes through the api service instead of hitting llama.cpp directly, so this request is persisted into the `runs` table just like client.py's runs (see US-007)."
+          }
+        },
+        {
+          "name": "llama.cpp - classify sentiment (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Sentiment\",\n  \"prompt\": \"Classify the sentiment of the following text as exactly one word: Positive, Negative, or Neutral. Respond with only that word, nothing else.\\n\\nText: \\\"The quick brown fox jumps over the lazy dog near the old stone bridge.\\\"\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/llamacpp",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "llamacpp"]
+            },
+            "description": "Routes through the api service instead of hitting llama.cpp directly, so this request is persisted into the `runs` table just like client.py's runs (see US-007)."
+          }
+        },
+        {
+          "name": "Ollama - math reasoning (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Math reasoning\",\n  \"prompt\": \"What is 23 plus 47, times 2? Respond with only the number, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/ollama",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "ollama"]
+            },
+            "description": "Multi-step arithmetic with one objectively correct answer (140), a sharper quantization signal than sentiment/word-count. 'No explanation' plus the raised NUM_PREDICT (see backend.py) keeps llama.cpp's verbose chat-completion style from getting truncated before it reaches the answer."
+          }
+        },
+        {
+          "name": "llama.cpp - math reasoning (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Math reasoning\",\n  \"prompt\": \"What is 23 plus 47, times 2? Respond with only the number, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/llamacpp",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "llamacpp"]
+            },
+            "description": "Same math reasoning prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+          }
+        },
+        {
+          "name": "Ollama - factual recall (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Factual recall\",\n  \"prompt\": \"What is the capital of Kazakhstan? Respond with only the city name, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/ollama",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "ollama"]
+            },
+            "description": "A specific, less-common fact (Astana) with one correct answer, testing whether lower precision blurs recall. 'No explanation' curbs llama.cpp's tendency to preface the answer with a full sentence."
+          }
+        },
+        {
+          "name": "llama.cpp - factual recall (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Factual recall\",\n  \"prompt\": \"What is the capital of Kazakhstan? Respond with only the city name, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/llamacpp",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "llamacpp"]
+            },
+            "description": "Same factual recall prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+          }
+        },
+        {
+          "name": "Ollama - character manipulation (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Character manipulation\",\n  \"prompt\": \"Reverse the letters of the word 'quantization'. Respond with only the reversed word, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/ollama",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "ollama"]
+            },
+            "description": "Exact character-level transformation (expected: noitaziutnauq) rather than pattern completion — stress-tests both quantizations, though LLMs generally struggle with this task regardless."
+          }
+        },
+        {
+          "name": "llama.cpp - character manipulation (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Character manipulation\",\n  \"prompt\": \"Reverse the letters of the word 'quantization'. Respond with only the reversed word, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/llamacpp",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "llamacpp"]
+            },
+            "description": "Same character manipulation prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+          }
+        },
+        {
+          "name": "Ollama - constraint following (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Constraint following\",\n  \"prompt\": \"Write exactly five words describing the ocean, separated by commas. Respond with only those five words, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/ollama",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "ollama"]
+            },
+            "description": "Tests instruction-following precision (an exact count constraint) rather than knowledge or reasoning — checkable by counting words in the output."
+          }
+        },
+        {
+          "name": "llama.cpp - constraint following (persisted)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"task\": \"Constraint following\",\n  \"prompt\": \"Write exactly five words describing the ocean, separated by commas. Respond with only those five words, no explanation.\"\n}"
+            },
+            "url": {
+              "raw": "{{api_url}}/runs/llamacpp",
+              "host": ["{{api_url}}"],
+              "path": ["runs", "llamacpp"]
+            },
+            "description": "Same constraint following prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
           }
         }
       ]

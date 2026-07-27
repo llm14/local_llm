@@ -1,0 +1,99 @@
+"""Shared backend-query and persistence logic for both client.py (run from
+the host) and the api/ service (run inside the Docker network, see US-007).
+
+URLs and DB host are env-driven so the same code resolves Ollama/llama.cpp/
+Postgres by `localhost` on the host and by service name inside Docker.
+"""
+
+import os
+
+import psycopg2
+import requests
+
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434/api/generate")
+# /v1/chat/completions (not /completion) so llama.cpp applies the Mistral
+# instruct chat template the same way Ollama does implicitly for `mistral` —
+# otherwise llama.cpp treats the prompt as raw text to continue rather than
+# an instruction to follow, making quantization not the only variable that
+# differs between the two backends (see US-007 follow-up).
+LLAMACPP_URL = os.environ.get("LLAMACPP_URL", "http://localhost:8080/v1/chat/completions")
+MODEL = "mistral"
+
+# Keep responses short so timing reflects the same workload on both backends,
+# rather than one backend simply generating more tokens than the other. 16 was
+# too tight for llama.cpp's chat-completion style, which tends to preface
+# answers with an explanatory sentence (e.g. "The capital city of ... is ...")
+# even when told not to — it was getting truncated mid-sentence before
+# reaching the actual answer, confounding the quantization comparison with a
+# verbosity/truncation artifact instead. 32 gives it enough room to finish.
+NUM_PREDICT = 32
+
+DB_CONFIG = {
+    "host": os.environ.get("POSTGRES_HOST", "localhost"),
+    "port": os.environ.get("POSTGRES_PORT", "5432"),
+    "user": os.environ.get("POSTGRES_USER", "llm"),
+    "password": os.environ.get("POSTGRES_PASSWORD", "llm"),
+    "dbname": os.environ.get("POSTGRES_DB", "llm_comparison"),
+}
+
+
+def query_ollama(prompt: str) -> str:
+    response = requests.post(
+        OLLAMA_URL,
+        json={
+            "model": MODEL,
+            "prompt": prompt,
+            "stream": False,
+            "options": {"num_predict": NUM_PREDICT},
+        },
+        timeout=120,
+    )
+    response.raise_for_status()
+    return response.json()["response"].strip()
+
+
+def query_llamacpp(prompt: str) -> str:
+    response = requests.post(
+        LLAMACPP_URL,
+        json={
+            "messages": [{"role": "user", "content": prompt}],
+            "max_tokens": NUM_PREDICT,
+        },
+        timeout=120,
+    )
+    response.raise_for_status()
+    return response.json()["choices"][0]["message"]["content"].strip()
+
+
+BACKENDS = (
+    {"backend": "Ollama", "quantization": "Q4_K_M", "query": query_ollama},
+    {"backend": "llama.cpp", "quantization": "Q8_0", "query": query_llamacpp},
+)
+
+
+def connect_db():
+    """Connect to Postgres, returning None (with a warning) if unreachable.
+
+    A missing database shouldn't stop the console comparison from working —
+    it only means results for this run won't be persisted.
+    """
+    try:
+        return psycopg2.connect(**DB_CONFIG)
+    except psycopg2.OperationalError:
+        print(
+            "Could not reach Postgres — results won't be persisted "
+            "(is `docker compose up -d` running?).\n"
+        )
+        return None
+
+
+def save_run(conn, backend: str, quantization: str, task: str, prompt: str, elapsed: float, output: str) -> None:
+    if conn is None:
+        return
+    with conn, conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO runs "
+            "(backend, quantization, task, prompt, response_time_seconds, output) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (backend, quantization, task, prompt, elapsed, output),
+        )

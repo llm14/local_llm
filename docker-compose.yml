@@ -75,6 +75,33 @@ services:
       retries: 12
       start_period: 10s
 
+  # Wraps Ollama/llama.cpp and persists each call to Postgres, so manual
+  # requests made via postman_collection.json are recorded in `runs` just
+  # like requests made through client.py (see US-007).
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: api
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      - OLLAMA_URL=http://ollama:11434/api/generate
+      - LLAMACPP_URL=http://llama-cpp:8080/v1/chat/completions
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=llm
+      - POSTGRES_PASSWORD=llm
+      - POSTGRES_DB=llm_comparison
+    depends_on:
+      ollama:
+        condition: service_healthy
+      llama-cpp:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
 volumes:
   ollama_data:
   llama_cpp_data:
