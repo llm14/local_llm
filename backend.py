@@ -6,9 +6,16 @@ Postgres by `localhost` on the host and by service name inside Docker.
 """
 
 import os
+import re
 
 import psycopg2
 import requests
+from dotenv import load_dotenv
+
+# Loads the repo-root .env (LLAMACPP_HF_REPO/LLAMACPP_HF_FILE, see US-008) when
+# run on the host; a no-op inside the api container, where Compose already
+# sets these as real environment variables and takes precedence either way.
+load_dotenv()
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434/api/generate")
 # /v1/chat/completions (not /completion) so llama.cpp applies the Mistral
@@ -18,6 +25,13 @@ OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434/api/generate")
 # differs between the two backends (see US-007 follow-up).
 LLAMACPP_URL = os.environ.get("LLAMACPP_URL", "http://localhost:8080/v1/chat/completions")
 MODEL = "mistral"
+
+# Derived from the same LLAMACPP_HF_FILE that tells llama.cpp which GGUF to
+# download (see .env, US-008), rather than a second hardcoded label — so
+# changing the quantization in one place can't leave this out of sync.
+LLAMACPP_HF_FILE = os.environ.get("LLAMACPP_HF_FILE", "mistral-7b-instruct-v0.2.Q8_0.gguf")
+_quant_match = re.search(r"(?i)Q\d[A-Z0-9_]*", LLAMACPP_HF_FILE)
+LLAMACPP_QUANTIZATION = _quant_match.group(0).upper() if _quant_match else LLAMACPP_HF_FILE
 
 # Keep responses short so timing reflects the same workload on both backends,
 # rather than one backend simply generating more tokens than the other. 16 was
@@ -67,7 +81,7 @@ def query_llamacpp(prompt: str) -> str:
 
 BACKENDS = (
     {"backend": "Ollama", "quantization": "Q4_K_M", "query": query_ollama},
-    {"backend": "llama.cpp", "quantization": "Q8_0", "query": query_llamacpp},
+    {"backend": "llama.cpp", "quantization": LLAMACPP_QUANTIZATION, "query": query_llamacpp},
 )
 
 
