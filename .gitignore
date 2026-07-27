@@ -6,4 +6,8 @@ __pycache__/
 env/
 venv/
 .env
+# Not a secrets file here — it's the single source of truth for llama.cpp's
+# quantization (see US-008) and needs to be committed for `docker compose up`
+# to work with sensible defaults out of the box.
+!.env
 .DS_Store

@@ -36,6 +36,13 @@ requests made via `postman_collection.json` land in the `runs` table too,
 instead of bypassing the database like direct requests to Ollama/llama.cpp
 do. Shared query/persistence logic was extracted from `client.py` into
 `backend.py`, used by both `client.py` and `api/app.py`.
+US-008 done: which GGUF quantization llama.cpp serves is controlled from a
+single place — the root `.env` file's `LLAMACPP_HF_REPO`/`LLAMACPP_HF_FILE`,
+substituted into `docker-compose.yml`'s `llama-cpp` and `api` services.
+`backend.py` derives the `Q8_0`-style label used in persistence/output from
+`LLAMACPP_HF_FILE` itself (via regex) instead of a second hardcoded string,
+so the two can't drift out of sync. Comparing a different quantization is
+now: edit `.env`, `docker compose up -d --force-recreate llama-cpp api`.
 
 ## Running the local LLM
 
@@ -46,7 +53,7 @@ docker compose up -d
 This starts five services:
 - `ollama` — the long-running Ollama server, healthy once its API responds. Model data persists in the `ollama_data` volume, so `mistral` is only pulled once across restarts.
 - `ollama-pull-mistral` — a one-shot init container that waits for `ollama` to be healthy, pulls the `mistral` model into it via the API, then exits (exit code 0).
-- `llama-cpp` — a llama.cpp server serving Mistral 7B Instruct at a fixed Q8_0 quantization, downloaded from Hugging Face (`TheBloke/Mistral-7B-Instruct-v0.2-GGUF`) on first start. The download (~7.7GB) is cached in the `llama_cpp_data` volume, so it only happens once across restarts; its healthcheck stays unhealthy until the download and model load finish.
+- `llama-cpp` — a llama.cpp server serving Mistral 7B Instruct at the quantization set in `.env` (`LLAMACPP_HF_REPO`/`LLAMACPP_HF_FILE`, default Q8_0), downloaded from Hugging Face on first start. The download (~7.7GB) is cached in the `llama_cpp_data` volume, so it only happens once across restarts (switching quantization in `.env` triggers a fresh download for the new file); its healthcheck stays unhealthy until the download and model load finish. To compare a different quantization: edit `.env`, then `docker compose up -d --force-recreate llama-cpp api` (see US-008).
 - `postgres` — stores every comparison run `client.py` and the `api` service record. Schema is applied on first start from `db/init.sql`; data persists in the `postgres_data` volume.
 - `api` — wraps Ollama and llama.cpp over HTTP and persists each call to Postgres, so manual requests (e.g. from `postman_collection.json`) are recorded in `runs` too (see US-007).
 
@@ -84,10 +91,16 @@ No test suite yet — this is a manual integration check, not a package with uni
 
 ## Architecture
 
+- `.env` — single source of truth for which Mistral GGUF quantization
+  llama.cpp serves (`LLAMACPP_HF_REPO`/`LLAMACPP_HF_FILE`), substituted into
+  `docker-compose.yml`. Committed (not secrets) so `docker compose up` works
+  with sensible defaults out of the box — see the `.gitignore` exception next
+  to its `.env` entry (see US-008).
 - `docker-compose.yml` — Ollama server + one-shot Mistral pull, a llama.cpp
-  server running the same base model at a different fixed quantization, a
-  Postgres instance for persisting comparison runs, and the `api` service
-  (see below), see above.
+  server running the same base model at a different quantization (fixed at
+  build time only in the sense that changing it means recreating the
+  container, not editing code — see US-008), a Postgres instance for
+  persisting comparison runs, and the `api` service (see below), see above.
 - `db/init.sql` — schema for the `runs` table (timestamp, backend,
   quantization, task, prompt, response time, output), applied automatically
   by the `postgres` image on first start.
@@ -95,7 +108,12 @@ No test suite yet — this is a manual integration check, not a package with uni
   `query_llamacpp`, `connect_db`, `save_run`, `BACKENDS`), used by both
   `client.py` (host, `localhost` URLs) and `api/app.py` (Docker network,
   service-name URLs), so the two don't duplicate this logic (see US-007).
-  URLs and DB host are env-driven to support both.
+  URLs and DB host are env-driven to support both. Loads `.env` itself (via
+  `python-dotenv`) so `client.py` picks up `LLAMACPP_HF_FILE` on the host the
+  same way Compose injects it into the `api` container; `BACKENDS`'
+  llama.cpp entry derives its `quantization` label from that filename via
+  regex rather than a separate hardcoded string, so changing `.env` alone is
+  enough to keep the label correct everywhere (see US-008).
 - `client.py` — single-file script, no package structure. Builds two prompts
   from the same text — word counting (validates the deployment path
   end-to-end, not expected to be reliably correct) and sentiment
