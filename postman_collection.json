@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "local_llm - Ollama/Mistral vs llama.cpp",
-    "description": "Manual requests for exercising the Ollama (Q4_K_M) and llama.cpp (Q8_0) APIs directly, without the Python client. Import into Postman and run against `docker compose up -d`.",
+    "description": "Manual requests for exercising the Ollama (Q4_K_M) and llama.cpp (quantization set via .env, see US-008) APIs directly, without the Python client. Import into Postman and run against `docker compose up -d`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -81,7 +81,7 @@
       ]
     },
     {
-      "name": "llama.cpp (Q8_0)",
+      "name": "llama.cpp (quantization per .env)",
       "item": [
         {
           "name": "Health check",
@@ -92,7 +92,7 @@
               "host": ["{{llamacpp_url}}"],
               "path": ["health"]
             },
-            "description": "Confirms the llama-cpp container has finished downloading/loading its Q8_0 model (see US-004)."
+            "description": "Confirms the llama-cpp container has finished downloading/loading its model, at whichever quantization .env currently sets (see US-004, US-008)."
           }
         },
         {
@@ -273,7 +273,7 @@
               "host": ["{{api_url}}"],
               "path": ["runs", "llamacpp"]
             },
-            "description": "Same math reasoning prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+            "description": "Same math reasoning prompt as the Ollama version, routed through llama.cpp (quantization per .env) for direct comparison against Ollama's Q4_K_M result."
           }
         },
         {
@@ -317,7 +317,7 @@
               "host": ["{{api_url}}"],
               "path": ["runs", "llamacpp"]
             },
-            "description": "Same factual recall prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+            "description": "Same factual recall prompt as the Ollama version, routed through llama.cpp (quantization per .env) for direct comparison against Ollama's Q4_K_M result."
           }
         },
         {
@@ -361,7 +361,7 @@
               "host": ["{{api_url}}"],
               "path": ["runs", "llamacpp"]
             },
-            "description": "Same character manipulation prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+            "description": "Same character manipulation prompt as the Ollama version, routed through llama.cpp (quantization per .env) for direct comparison against Ollama's Q4_K_M result."
           }
         },
         {
@@ -405,7 +405,7 @@
               "host": ["{{api_url}}"],
               "path": ["runs", "llamacpp"]
             },
-            "description": "Same constraint following prompt as the Ollama version, routed through llama.cpp (Q8_0) for direct comparison against Ollama's Q4_K_M result."
+            "description": "Same constraint following prompt as the Ollama version, routed through llama.cpp (quantization per .env) for direct comparison against Ollama's Q4_K_M result."
           }
         }
       ]
