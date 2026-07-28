@@ -42,6 +42,19 @@ LLAMACPP_QUANTIZATION = _quant_match.group(0).upper() if _quant_match else LLAMA
 # verbosity/truncation artifact instead. 32 gives it enough room to finish.
 NUM_PREDICT = 32
 
+# Ollama and llama.cpp each fall back to their own default temperature/top_p/
+# top_k/seed when a request doesn't set them, and those defaults differ. That
+# makes sampling a second confound on top of quantization: a style/wording
+# difference between the two backends could come from sampling defaults
+# rather than from anything about the model weights or quantization. Pinning
+# identical, deterministic sampling here (greedy decoding, fixed seed) removes
+# that variable so any remaining behavioral difference is attributable to the
+# backend's chat-template/prompt-handling rather than to how it samples.
+TEMPERATURE = 0
+TOP_P = 1.0
+TOP_K = 1
+SEED = 42
+
 DB_CONFIG = {
     "host": os.environ.get("POSTGRES_HOST", "localhost"),
     "port": os.environ.get("POSTGRES_PORT", "5432"),
@@ -58,7 +71,13 @@ def query_ollama(prompt: str) -> str:
             "model": MODEL,
             "prompt": prompt,
             "stream": False,
-            "options": {"num_predict": NUM_PREDICT},
+            "options": {
+                "num_predict": NUM_PREDICT,
+                "temperature": TEMPERATURE,
+                "top_p": TOP_P,
+                "top_k": TOP_K,
+                "seed": SEED,
+            },
         },
         timeout=120,
     )
@@ -72,6 +91,10 @@ def query_llamacpp(prompt: str) -> str:
         json={
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": NUM_PREDICT,
+            "temperature": TEMPERATURE,
+            "top_p": TOP_P,
+            "top_k": TOP_K,
+            "seed": SEED,
         },
         timeout=120,
     )
